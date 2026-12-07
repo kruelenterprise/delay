@@ -113,7 +113,7 @@ int main() {
       CHECK(rms(100) < 0.2 * rms(0)); }
 
     // ---- TapBank: posicoes, ganhos, pan, solo/mute e normalizacao ----
-    { Params p = base(); for (int e = 0; e < 2; ++e) p.set(engId(e, eOn), 0); Processor pr; pr.prepare(48000, 512); pr.setParams(p);
+    { Params p = base(); for (int e = 0; e < 2; ++e) p.set(engId(e, eOn), 0); p.set(gTapsOn, 1); Processor pr; pr.prepare(48000, 512); pr.setParams(p);
       TapSet ts; ts.t[0] = { true, false, false, 0.f, 0.f, -100.f }; ts.t[1] = { true, false, false, 100.f, -6.f, 100.f }; ts.t[2] = { true, false, false, 250.f, 0.f, 0.f }; pr.setTaps(ts);
       auto L = impulse(20000), R = L; run(pr, L, R); const double norm = 1.0 / std::max(1.0, std::sqrt(1.0 + std::pow(10.0, -12.0 / 20.0) + 1.0));
       NEAR(L[0], 1.41421356 * norm, 1e-4); NEAR(R[0], 0, 1e-6);                                  // tap 0 ms, pan hard L
@@ -124,11 +124,11 @@ int main() {
 
     { gAllocs = 0; gCount = true; int* x = new int(1); gCount = false; CHECK(gAllocs.load() == 1); delete x; }   // o contador de alocacoes funciona (senao o teste abaixo nao provaria nada)
     // ---- nenhuma alocacao no caminho de audio (todos os modos e roteamentos, com mudanca de parametros e panic) ----
-    { Processor pr; pr.prepare(48000, 512); Params p = Params::defaults(); std::vector<float> L(512), R(512); for (auto& v : L) v = rnd() * 0.5f; R = L; TapSet ts; ts.t[0] = { true, false, false, 120.f, -3.f, 0.f }; pr.setTaps(ts);
-      gAllocs = 0; gCount = true;
-      for (int mode : { 1, 4, 9, 12 }) for (int rt = 0; rt < 4; ++rt) { p.set(gRouting, (float) rt); p.set(engId(0, eMode), (float) mode); p.set(engId(1, eMode), (float) mode); p.set(engId(0, eTime), 10 + 400.f * (float) rt); pr.setParams(p); pr.setTaps(ts); for (int k = 0; k < 20; ++k) pr.process(L.data(), R.data(), 512); }
-      pr.panic(); for (int k = 0; k < 400; ++k) pr.process(L.data(), R.data(), 512); pr.panicRelease(); for (int k = 0; k < 20; ++k) pr.process(L.data(), R.data(), 512);
-      gCount = false; CHECK(gAllocs.load() == 0); }
+    { Processor pr; pr.prepare(48000, 512); Params p = Params::defaults(); p.set(gTapsOn, 1); std::vector<float> L(512), R(512); for (auto& v : L) v = rnd() * 0.5f; R = L; TapSet ts; ts.t[0] = { true, false, false, 120.f, -3.f, 0.f }; pr.setTaps(ts);
+      unsigned long total = 0;   // so o process() conta: setParams/setTaps rodam na thread de UI (o euclidiano usa vetores)
+      for (int mode : { 1, 4, 9, 12 }) for (int rt = 0; rt < 4; ++rt) { p.set(gRouting, (float) rt); p.set(engId(0, eMode), (float) mode); p.set(engId(1, eMode), (float) mode); p.set(engId(0, eTime), 10 + 400.f * (float) rt); pr.setParams(p); pr.setTaps(ts); gAllocs = 0; gCount = true; for (int k = 0; k < 20; ++k) pr.process(L.data(), R.data(), 512); gCount = false; total += (unsigned long) gAllocs.load(); }
+      gAllocs = 0; gCount = true; pr.panic(); for (int k = 0; k < 400; ++k) pr.process(L.data(), R.data(), 512); pr.panicRelease(); for (int k = 0; k < 20; ++k) pr.process(L.data(), R.data(), 512);
+      gCount = false; total += (unsigned long) gAllocs.load(); CHECK(total == 0); }
 
     std::printf("chronos: %d verificacoes, %d falha(s)\n", checks, fails); return fails ? 1 : 0;
 }

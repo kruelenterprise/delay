@@ -25,6 +25,7 @@ struct FractionalDelay {
         return -t * (t - 1) * (t - 2) / 6.f * s0 + (t + 1) * (t - 1) * (t - 2) / 2.f * s1 - (t + 1) * t * (t - 2) / 2.f * s2 + (t + 1) * t * (t - 1) / 6.f * s3;
     }
     bool clearChunk(size_t& pos, size_t cnt) { const size_t e = std::min(b.size(), pos + cnt); for (size_t i = pos; i < e; ++i) b[i] = 0.f; pos = e; return pos >= b.size(); }
+    float at(size_t absIdx) const { return b[absIdx & mask]; }          // leitura por indice absoluto (glitch/stutter)
 };
 // filtro de 1 polo TPT: lp/hp com modulo <= 1 (necessario para a garantia de estabilidade do feedback)
 struct OnePole {
@@ -35,8 +36,8 @@ struct OnePole {
 };
 struct Biquad {   // Butterworth 2a ordem (Q = 1/sqrt2); dois em cascata = Linkwitz-Riley 4a ordem
     float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
-    void design(bool high, double fc, double fs) {
-        const double w = 2 * kPi * std::min(fc, 0.49 * fs) / fs, c = std::cos(w), al = std::sin(w) / (2 * 0.70710678118), a0 = 1 + al;
+    void design(bool high, double fc, double fs, double Q = 0.70710678118) {
+        const double w = 2 * kPi * std::min(fc, 0.49 * fs) / fs, c = std::cos(w), al = std::sin(w) / (2 * Q), a0 = 1 + al;
         if (high) { b0 = (float) ((1 + c) / 2 / a0); b1 = (float) (-(1 + c) / a0); } else { b0 = (float) ((1 - c) / 2 / a0); b1 = (float) ((1 - c) / a0); }
         b2 = b0; a1 = (float) (-2 * c / a0); a2 = (float) ((1 - al) / a0);
     }
