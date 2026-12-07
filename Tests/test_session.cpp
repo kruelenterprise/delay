@@ -1,5 +1,6 @@
 // Testes da sessao CHRONOS: undo/redo, A/B, copiar/colar, serializacao versionada e auditoria AUDIVEL dos presets de fabrica.
 #include "Chronos/Session.h"
+#include "Chronos/Bridge.h"
 #include <cstdio>
 #include <set>
 using namespace chronos;
@@ -47,5 +48,15 @@ int main() {
     { Extras a, b; CHECKM(sameExtras(a, b), "extras iguais");
       b.designer.t[3].offsetMs = 10.f; CHECKM(!sameExtras(a, b), "tap diferente detectado"); b = a; b.seq.s[5].on = true; CHECKM(!sameExtras(a, b), "passo diferente detectado"); b = a; b.evo.c[2].y[1] = 0.3f; CHECKM(!sameExtras(a, b), "curva diferente detectada");
       Session s; Snapshot x = s.cur(); x.p.set(gMix, 77); s.adopt(x); CHECKM(s.cur().p.get(gMix) == 77.f && !s.canUndo(), "adopt: assume sem historico"); }
+    { // ponte sessao <-> pedal (pedal falso com a mesma interface do real)
+      struct FakePedal { chronos::Params p = chronos::Params::defaults(); chronos::Extras ex; uint32_t ver = 0; int commits = 0; float getC(int c) const { return p.get(c); } void setC(int c, float v) { p.set(c, v); } chronos::Extras& editExtras() { return ex; } void commitExtras() { ++ver; ++commits; } uint32_t extrasVersion() const { return ver; } };
+      FakePedal fp; Session s(chronos::PedalBridge<FakePedal>::read(fp)); chronos::PedalBridge<FakePedal> br(fp, s); s.onChange = [&](const Snapshot& n) { br.push(n); };
+      s.set(gMix, 61.f, 0.0); CHECKM(fp.getC(gMix) == 61.f && fp.commits == 0, "ponte: parametro vai ao pedal sem recommitar extras");
+      s.set(engId(1, eFb), 44.f, 0.0); CHECKM(fp.getC(engId(1, eFb)) == 44.f, "ponte: parametro do engine B");
+      { Extras e = s.cur().ex; e.designer.t[2].on = true; e.designer.t[2].offsetMs = 123.f; s.setExtras(e, 5.0); } CHECKM(fp.ex.designer.t[2].offsetMs == 123.f && fp.commits == 1, "ponte: extras vao ao pedal e sao publicados uma vez");
+      CHECKM(!br.poll(), "ponte: sem mudanca externa nada e assumido");
+      const size_t depth = s.undoDepth(); fp.setC(gMix, 20.f); CHECKM(br.poll() && s.cur().p.get(gMix) == 20.f && s.undoDepth() == depth, "ponte: mudanca externa (automacao) assumida sem historico");
+      fp.ex.designer.t[7].on = true; fp.ex.designer.t[7].offsetMs = 900.f; fp.commitExtras(); CHECKM(br.poll() && s.cur().ex.designer.t[7].offsetMs == 900.f, "ponte: extras externos (projeto) assumidos");
+      s.undo(); CHECKM(!fp.ex.designer.t[2].on && fp.commits >= 3, "ponte: undo da sessao tambem chega ao pedal (extras)"); }
     std::printf("sessao: %d verificacoes, %d falha(s)\n", checks, fails); return fails ? 1 : 0;
 }
