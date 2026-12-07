@@ -42,6 +42,14 @@ inline int validate(const Snapshot& s) {
     return bad;
 }
 
+// comparacao campo a campo (memcmp seria errado: ha preenchimento nas structs)
+inline bool sameExtras(const Extras& a, const Extras& b) {
+    for (int i = 0; i < kMaxTaps; ++i) { const Tap& x = a.designer.t[(size_t) i]; const Tap& y = b.designer.t[(size_t) i]; if (x.on != y.on || x.mute != y.mute || x.solo != y.solo || x.offsetMs != y.offsetMs || x.gainDb != y.gainDb || x.pan != y.pan || x.pitch != y.pitch || x.detune != y.detune || x.low != y.low || x.high != y.high || x.diffusion != y.diffusion || x.saturation != y.saturation || x.prob != y.prob || x.engine != y.engine) return false; }
+    for (int i = 0; i < 64; ++i) { const SeqStep& x = a.seq.s[(size_t) i]; const SeqStep& y = b.seq.s[(size_t) i]; if (x.on != y.on || x.gainDb != y.gainDb || x.pan != y.pan || x.pitch != y.pitch || x.prob != y.prob || x.sub != y.sub || x.dest != y.dest) return false; }
+    for (int c = 0; c < 6; ++c) { const EvoCurve& x = a.evo.c[(size_t) c]; const EvoCurve& y = b.evo.c[(size_t) c]; if (x.n != y.n) return false; for (int i = 0; i < 8; ++i) if (x.x[(size_t) i] != y.x[(size_t) i] || x.y[(size_t) i] != y.y[(size_t) i]) return false; }
+    return true;
+}
+
 // ---- sessao ----
 class Session {
 public:
@@ -51,6 +59,7 @@ public:
     // gestos continuos (arrastar um knob) do mesmo parametro em ate 0,6 s viram UM passo de undo
     void set(int cid, float v, double now = 0.0) { Params q = cur_.p; q.set(cid, v); if (q.v[(size_t) cid] == cur_.p.v[(size_t) cid]) return; push(cid, now); cur_.p = q; notify(); }
     void setExtras(const Extras& e, double now = 0.0) { push(-1, now); cur_.ex = e; notify(); }
+    void adopt(const Snapshot& s) { cur_ = s; }   // o hospedeiro mudou o estado por fora (automacao, projeto): assume sem historico e sem notificar
     void load(const Snapshot& s) { push(-2, -1e9); cur_ = s; notify(); }   // preset/colar: sempre um passo proprio
     bool canUndo() const { return !undo_.empty(); } bool canRedo() const { return !redo_.empty(); }
     void undo() { if (undo_.empty()) return; redo_.push_back(cur_); cur_ = undo_.back().s; undo_.pop_back(); lastKey_ = -3; notify(); }

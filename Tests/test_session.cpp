@@ -44,5 +44,8 @@ int main() {
           if (pk < 0.02) { ++silent; std::printf("  silencioso: %s\n", p.name.c_str()); } if (!(pk < 20.0)) { ++loud; std::printf("  muito alto: %s (%.2f)\n", p.name.c_str(), pk); }
           const bool infinite = p.name == "Infinite Space"; if (!infinite && early > 1e-3 && tail > 0.7 * early) { ++notDecay; std::printf("  sem decaimento: %s (%.3f -> %.3f)\n", p.name.c_str(), early, tail); } san += pr.sanitized.load(); }
       CHECKM(silent == 0 && loud == 0 && notDecay == 0 && san == 0, "silenciosos=%d altos=%d sem-decaimento=%d saneadas=%d", silent, loud, notDecay, san); }
+    { Extras a, b; CHECKM(sameExtras(a, b), "extras iguais");
+      b.designer.t[3].offsetMs = 10.f; CHECKM(!sameExtras(a, b), "tap diferente detectado"); b = a; b.seq.s[5].on = true; CHECKM(!sameExtras(a, b), "passo diferente detectado"); b = a; b.evo.c[2].y[1] = 0.3f; CHECKM(!sameExtras(a, b), "curva diferente detectada");
+      Session s; Snapshot x = s.cur(); x.p.set(gMix, 77); s.adopt(x); CHECKM(s.cur().p.get(gMix) == 77.f && !s.canUndo(), "adopt: assume sem historico"); }
     std::printf("sessao: %d verificacoes, %d falha(s)\n", checks, fails); return fails ? 1 : 0;
 }

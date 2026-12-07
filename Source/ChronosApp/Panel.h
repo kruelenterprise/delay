@@ -61,18 +61,17 @@ public:
     explicit RecorderStrip(Host& h) : host(h) {
         auto mk = [&](const juce::String& t, const juce::String& tip, std::function<void()> f) { auto b = std::make_unique<juce::TextButton>(t); b->setLookAndFeel(&look()); b->setTooltip(tip); b->onClick = std::move(f); addAndMakeVisible(*b); btn.push_back(std::move(b)); return btn.back().get(); };
         auto* r = host.recorder();
-        rec = mk("REC", "Record (source below). Closing the editor does not stop a recording", [this, r] { if (r) { if (r->state() == RecorderIface::Rec) r->stop(); else r->record(); } });
+        rec = mk("REC", "Record DRY (input) and WET (output) together. Closing the editor does not stop a recording", [this, r] { if (r) { if (r->state() == RecorderIface::Rec) r->stop(); else r->record(); } });
         mk("REW", "Rewind 5 s", [r] { if (r) r->rewind(); }); play = mk("PLAY", "Play the selected take (DRY take plays into the delay; WET take plays back as recorded)", [r] { if (r) r->play(); });
         mk("PAUSE", "Pause", [r] { if (r) r->pause(); }); mk("STOP", "Stop", [r] { if (r) r->stop(); }); mk("FF", "Forward 5 s", [r] { if (r) r->forward(); });
         loopB = mk("LOOP", "Loop the take (or the A-B region)", [this, r] { if (r) { r->setLoop(!r->loop()); refresh(); } });
-        for (int i = 0; i < 3; ++i) { static const char* n[3] = { "DRY", "WET", "BOTH" }; src[i] = mk(n[i], juce::String("Record source: ") + n[i] + " (DRY = input before the delay, WET = output, BOTH = two takes)", [this, r, i] { if (r) { r->setSource(i); refresh(); } }); }
-        tailB = mk("TAIL", "Record tail: keep recording after you press stop so the last echoes are captured", [this, r] { if (r) { r->setTail(!r->tail()); refresh(); } });
+        for (int i = 0; i < 2; ++i) { static const char* n[2] = { "PLAY DRY", "PLAY WET" }; static const char* t[2] = { "Play the DRY take through the delay (re-amp: hear new settings on the same performance)", "Play the WET take exactly as it was recorded" }; src[i] = mk(n[i], t[i], [this, r, i] { if (r) { r->setSource(i); refresh(); } }); }
         setInterceptsMouseClicks(true, true);
     }
     ~RecorderStrip() override { for (auto& b : btn) b->setLookAndFeel(nullptr); }
     void resized() override {
-        auto b = getLocalBounds(); const int bh = (int) (b.getHeight() * 0.28f); auto row = b.removeFromBottom(bh); const int n = (int) 7; const int bw = row.getWidth() / n; for (int i = 0; i < n; ++i) btn[(size_t) i]->setBounds(row.removeFromLeft(bw).reduced(4, 2));
-        auto top = b.reduced(10, 6); auto lft = top.removeFromLeft((int) (top.getWidth() * 0.22f)); lft.removeFromTop(lft.getHeight() / 3); auto sr = lft.removeFromTop(lft.getHeight() / 2).reduced(0, 2); const int sw = sr.getWidth() / 3; for (int i = 0; i < 3; ++i) src[i]->setBounds(sr.removeFromLeft(sw).reduced(2, 0)); tailB->setBounds(lft.reduced(2, 2).withWidth(sw * 2));
+        auto b = getLocalBounds(); const int bh = (int) (b.getHeight() * 0.28f); auto row = b.removeFromBottom(bh); const int n = 7; const int bw = row.getWidth() / n; for (int i = 0; i < n; ++i) btn[(size_t) i]->setBounds(row.removeFromLeft(bw).reduced(4, 2));
+        auto top = b.reduced(10, 6); auto lft = top.removeFromLeft((int) (top.getWidth() * 0.22f)); lft.removeFromTop(lft.getHeight() / 3); auto sr = lft.removeFromTop(lft.getHeight() / 2).reduced(0, 2); const int sw = sr.getWidth() / 2; for (int i = 0; i < 2; ++i) src[i]->setBounds(sr.removeFromLeft(sw).reduced(2, 0));
         wave = top.reduced(4, 0).toFloat();
     }
     void paint(juce::Graphics& g) override {
@@ -86,12 +85,12 @@ public:
     }
     void mouseDown(const juce::MouseEvent& e) override { auto* rc = host.recorder(); if (rc && wave.contains(e.position)) rc->seekFraction((double) ((e.position.x - wave.getX()) / wave.getWidth())); }
     void refresh() override {
-        auto* r = host.recorder(); if (!r) return; const auto st = r->state(); const bool recording = st == RecorderIface::Rec; rec->setToggleState(recording, juce::dontSendNotification); rec->setButtonText(recording ? "STOP REC" : "REC"); play->setToggleState(st == RecorderIface::Play, juce::dontSendNotification); loopB->setToggleState(r->loop(), juce::dontSendNotification); tailB->setToggleState(r->tail(), juce::dontSendNotification);
-        for (int i = 0; i < 3; ++i) src[i]->setToggleState(r->source() == i, juce::dontSendNotification);
+        auto* r = host.recorder(); if (!r) return; const auto st = r->state(); const bool recording = st == RecorderIface::Rec; rec->setToggleState(recording, juce::dontSendNotification); rec->setButtonText(recording ? "STOP REC" : "REC"); play->setToggleState(st == RecorderIface::Play, juce::dontSendNotification); loopB->setToggleState(r->loop(), juce::dontSendNotification);
+        for (int i = 0; i < 2; ++i) src[i]->setToggleState(r->source() == i, juce::dontSendNotification);
         const double pos = r->positionSec(), len = r->lengthSec(); if (std::fabs(pos - lastPos) > 0.02 || std::fabs(len - lastLen) > 0.02 || st != lastSt) { lastPos = pos; lastLen = len; lastSt = st; repaint(); }
     }
 private:
-    Host& host; std::vector<std::unique_ptr<juce::TextButton>> btn; juce::TextButton *rec = nullptr, *play = nullptr, *loopB = nullptr, *tailB = nullptr, *src[3] = {}; R wave; double lastPos = -1, lastLen = -1; RecorderIface::State lastSt = RecorderIface::Idle;
+    Host& host; std::vector<std::unique_ptr<juce::TextButton>> btn; juce::TextButton *rec = nullptr, *play = nullptr, *loopB = nullptr, *src[2] = {}; R wave; double lastPos = -1, lastLen = -1; RecorderIface::State lastSt = RecorderIface::Idle;
 };
 
 // ---- tela MAIN ----

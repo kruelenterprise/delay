@@ -17,8 +17,7 @@ struct RecorderIface {   // gravador compartilhado (PRISM/AETHER): implementado 
     virtual ~RecorderIface() = default;
     enum State { Idle, Rec, Play, Paused, Error };
     virtual State state() const = 0; virtual void record() = 0; virtual void stop() = 0; virtual void play() = 0; virtual void pause() = 0; virtual void rewind() = 0; virtual void forward() = 0;
-    virtual void setLoop(bool) = 0; virtual bool loop() const = 0; virtual int source() const = 0; virtual void setSource(int) = 0;   // 0 DRY, 1 WET, 2 BOTH
-    virtual bool tail() const = 0; virtual void setTail(bool) = 0;
+    virtual void setLoop(bool) = 0; virtual bool loop() const = 0; virtual int source() const = 0; virtual void setSource(int) = 0;   // fonte de REPRODUCAO: 0 DRY (toca pelo delay), 1 WET (como gravado); a gravacao guarda os dois
     virtual double positionSec() const = 0; virtual double lengthSec() const = 0; virtual std::vector<std::pair<float, float>> peaks() const = 0; virtual void seekFraction(double) = 0;
     virtual double loopA() const = 0; virtual double loopB() const = 0; virtual std::string error() const = 0;
 };
