@@ -122,7 +122,7 @@ int main() {
       ts.t[1].mute = true; ts.t[2].solo = true; pr.setTaps(ts); auto L2 = impulse(20000), R2 = L2; Processor pr2; pr2.prepare(48000, 512); pr2.setParams(p); pr2.setTaps(ts); run(pr2, L2, R2);
       NEAR(L2[12000], 1, 1e-4); NEAR(L2[0], 0, 1e-6); NEAR(L2[4800], 0, 1e-6); }                  // solo no tap 3: so ele soa, e a normalizacao volta a 1
 
-    { gAllocs = 0; gCount = true; int* x = new int(1); gCount = false; CHECK(gAllocs.load() == 1); delete x; }   // o contador de alocacoes funciona (senao o teste abaixo nao provaria nada)
+    { static int* volatile sink; gAllocs = 0; gCount = true; sink = new int(1); gCount = false; CHECK(gAllocs.load() == 1); delete sink; sink = nullptr; }   // volatile: o clang pode elidir um new nao usado   // o contador de alocacoes funciona (senao o teste abaixo nao provaria nada)
     // ---- nenhuma alocacao no caminho de audio (todos os modos e roteamentos, com mudanca de parametros e panic) ----
     { Processor pr; pr.prepare(48000, 512); Params p = Params::defaults(); p.set(gTapsOn, 1); std::vector<float> L(512), R(512); for (auto& v : L) v = rnd() * 0.5f; R = L; TapSet ts; ts.t[0] = { true, false, false, 120.f, -3.f, 0.f }; pr.setTaps(ts);
       unsigned long total = 0;   // so o process() conta: setParams/setTaps rodam na thread de UI (o euclidiano usa vetores)
