@@ -55,7 +55,7 @@ class Engine {
 public:
     void prepare(double fs_, uint32_t seed) {
         fs = fs_; cap = (size_t) std::ceil((kMaxDelayMs + 60.0) * 0.001 * fs) + 8; rng.seed(seed);
-        for (auto& c : ch) { c.line.prepare(cap); c.rev.prepare((size_t) (4.0 * fs) + 16); c.ps.prepare(fs); c.h1.prepare(fs); c.h2.prepare(fs); c.diff.prepare(fs, (int) seed); c.quant.prepare(fs); c.comp.prepare(fs); for (auto& b : c.band) b.prepare((size_t) (4.0 * fs) + 8); }
+        for (auto& c : ch) { c.line.prepare(cap); c.rev.prepare((size_t) (4.0 * fs) + 16); c.ps.prepare(fs); c.h1.prepare(fs); c.h2.prepare(fs); c.shim.prepare(fs); c.diff.prepare(fs, (int) seed); c.quant.prepare(fs); c.comp.prepare(fs); for (auto& b : c.band) b.prepare((size_t) (4.0 * fs) + 8); }
         bands.prepare(fs); bandsR.prepare(fs); grains.reserve(kMaxGrains);
         for (Smooth* s : { &sFb, &sLvl, &sW, &sP, &sActIn, &sActOut, &sGate }) s->setTime(fs, 0.010);
         reset();

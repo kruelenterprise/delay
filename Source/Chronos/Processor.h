@@ -109,7 +109,7 @@ private:
     }
     void configure(const Params& p, const Bundle& bd, const Extras& ex) {
         const double bpm = tempoBpm(p); currentBpm.store((float) bpm); bool lim = false; EngineCfg c[2]; const bool morph = p.get(gMorphOn) > 0.5f; const float mp = p.get(gMorph) * 0.01f;
-        const bool frz = p.get(gFreeze) > 0.5f, inf = p.get(gInfinite) > 0.5f, bass = p.get(gBassProt) > 0.5f, evo = p.get(gEvoOn) > 0.5f; float pk[2];
+        const bool frz = p.get(gFreeze) > 0.5f, inf = p.get(gInfinite) > 0.5f, bass = p.get(gBassProt) > 0.5f, evo = p.get(gEvoOn) > 0.5f; float pk[2], own[2]; bool spec_[2];
         for (int e = 0; e < 2; ++e) {
             auto g = [&](int k) { return p.get(engId(e, k)); }; EngineCfg& q = c[e];
             q.mode = (int) std::lround(g(eMode)); q.on = g(eOn) > 0.5f; q.timeMs = g(eTime);
@@ -127,12 +127,20 @@ private:
             q.freeze = frz; q.infinite = inf; q.bassProt = bass;
             if (evo) { q.evoBright = evoAt(ex.evo.c[1], 1.f); q.evoSat = evoAt(ex.evo.c[2], 1.f); }   // no laco do engine a evolucao entra como o valor FINAL da curva (taps usam a curva inteira)
             pk[e] = std::max(1.f, resPeakGain(std::max(0.1f, std::min(12.f, q.res))));
+            // espectral: o laco proprio e o de cada banda (spF), e a saida soma as bandas (ganho ate soma dos spG): entram na norma como pior caso
+            spec_[e] = spec(q.mode).spectral; const ModeSpec ms_ = spec(q.mode);
+            if (ms_.heads) {   // cabecas somam no laco de feedback: o pior caso por canal e a soma dos ganhos (tambor: 4 x 0.5; fita multi-cabeca: ganho x pan)
+                float sg = 0; if (ms_.drum) sg = 2.f; else for (int h = 0; h < 4; ++h) if (q.hdOn[h]) { const float ang = (q.hdPan[h] * 0.01f + 1.f) * (float) (kPi / 4); sg += dbToLin(q.hdGain[h]) * std::max(std::cos(ang), std::sin(ang)) * 1.41421356f; }
+                pk[e] = std::max(1.f, pk[e] * sg); }
+            own[e] = std::fabs(q.fb) * pk[e];
+            if (spec_[e]) { float mf = 0, sg = 0; for (int b = 0; b < 6; ++b) if (q.spOn[b]) { mf = std::max(mf, std::fabs(q.spF[b])); sg += q.spG[b]; } own[e] = std::min(0.95f, mf); pk[e] = std::max(1.f, pk[e] * sg); }
         }
         routing = (int) std::lround(p.get(gRouting)); const bool cross = routing == Cross && !frz && !inf;
         float xab = cross ? p.get(engId(0, eXFb)) * 0.01f : 0.f, xba = cross ? p.get(engId(1, eXFb)) * 0.01f : 0.f;   // A->B e B->A
         // matriz de feedback: por linha, |fb proprio| x pico do filtro proprio + cross recebido x pico do filtro de origem <= 0.95  =>  norma infinito < 1
-        float rowA = std::fabs(c[0].fb) * pk[0] + xba * pk[1], rowB = std::fabs(c[1].fb) * pk[1] + xab * pk[0];
-        if (rowA > 0.95f) { const float k = 0.95f / rowA; c[0].fb *= k; xba *= k; } if (rowB > 0.95f) { const float k = 0.95f / rowB; c[1].fb *= k; xab *= k; }
+        float rowA = own[0] + xba * pk[1], rowB = own[1] + xab * pk[0];
+        auto fit = [&](int e, float& cross, float row) { if (row <= 0.95f) return; if (spec_[e]) { cross = std::max(0.f, 0.95f - own[e]) / std::max(1.f, pk[1 - e]); return; } const float k = 0.95f / row; c[e].fb *= k; cross *= k; };
+        fit(0, xba, rowA); fit(1, xab, rowB);
         const bool spill = p.get(gSpill) > 0.5f;
         for (int e = 0; e < 2; ++e) { eng[e].spill = spill; eng[e].setCfg(c[e]); lim |= eng[e].timeLimited(); }
         timeLimited.store(lim); unsupportedMode.store(!modeSupported(c[0].mode) || !modeSupported(c[1].mode));
