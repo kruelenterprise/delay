@@ -118,8 +118,8 @@ public:
         knobBoth(1000, 535, 90, 150, eWidth, "WIDTH", "Stereo width of the echoes (0 = mono, 200% = extra wide)"); knob(1090, 535, 90, 150, gDuck, { gDuck }, "DUCKING", "Ducking: the echoes get quieter while you play"); knobBoth(1180, 535, 90, 150, eDiffusion, "DIFFUSION", "Diffusion: smears the repeats with an all-pass network"); knobBoth(1270, 535, 90, 150, eModRate, "MOD RATE", "Modulation speed"); knobBoth(1360, 535, 90, 150, eModDepth, "MOD DEPTH", "Modulation depth");
         toggle(1480, 538, 150, 56, gFreeze, { gFreeze }, "FREEZE", "Freeze: holds what is in the delay (energy-controlled)"); auto* pn = put<juce::TextButton>(1480, 606, 150, 56, "PANIC"); pn->setLookAndFeel(&look()); pn->setTooltip("Panic: fades the output out in 50 ms and clears every buffer. Click again to resume"); pn->onClick = [this, pn] { if (host.proc().panicked.load()) { host.proc().panicRelease(); pn->setButtonText("PANIC"); } else { host.proc().panic(); pn->setButtonText("RESUME"); } }; taps.push_back(pn);
         put<RecorderStrip>(30, 716, 1620, 130, host);
-        knob(30, 850, 70, 64, gInTrim, { gInTrim }, "", "Input trim (-24 to +24 dB)"); put<Meter>(205, 868, 230, 26, [this] { return host.meterIn(); }); label(110, 862, 90, 40, "INPUT", 13, col::text);
-        knob(1215, 850, 70, 64, gOutTrim, { gOutTrim }, "", "Output trim (-24 to +24 dB)"); put<Meter>(1380, 868, 230, 26, [this] { return host.meterOut(); }); label(1285, 862, 95, 40, "OUTPUT", 13, col::text);
+        knob(30, 850, 70, 64, gInTrim, { gInTrim }, "", "Input trim (-24 to +24 dB)"); put<Meter>(215, 868, 220, 26, [this] { return host.meterIn(); }); label(110, 862, 90, 40, "INPUT", 13, col::text);
+        knob(1215, 850, 70, 64, gOutTrim, { gOutTrim }, "", "Output trim (-24 to +24 dB)"); put<Meter>(1395, 868, 215, 26, [this] { return host.meterOut(); }); label(1285, 862, 95, 40, "OUTPUT", 13, col::text);
         extra.push_back([this] { if (!bpm->isBeingEdited()) bpm->setText(juce::String(host.proc().currentBpm.load(), 1) + " BPM", juce::dontSendNotification); });
         resized();
     }

@@ -62,11 +62,12 @@ inline void panelBox(juce::Graphics& g, R r, const juce::String& title = {}, juc
 
 // ---- formatacao de valores ----
 inline juce::String fmtValue(int cid, float v) {
-    const ParamDef& d = def(cid); const std::string n = d.name; auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
+    const ParamDef& d = def(cid); const std::string n = d.name; auto has = [&](const char* s) { return n.find(s) != std::string::npos; }; auto ends = [&](const char* s) { const std::string t(s); return n.size() >= t.size() && n.compare(n.size() - t.size(), t.size(), t) == 0; };
+    if (cid == gTempoSrc) return v < 0.5f ? "HOST" : (v < 1.5f ? "MANUAL" : "TAP");
     if (has(" ms")) return v >= 1000.f ? juce::String(v / 1000.f, 2) + " s" : juce::String((int) std::lround(v)) + " ms";
     if (has(" Hz") || has("Hz")) return v >= 1000.f ? juce::String(v / 1000.f, v >= 10000.f ? 1 : 2) + " kHz" : (v < 10.f ? juce::String(v, 2) : juce::String((int) std::lround(v))) + " Hz";
-    if (has("dB")) return juce::String(v, 1) + " dB"; if (has("%")) return juce::String((int) std::lround(v)) + " %"; if (has(" st")) return (v >= 0 ? "+" : "") + juce::String(v, 1) + " st"; if (has("cents")) return (v >= 0 ? "+" : "") + juce::String((int) std::lround(v)) + " ct";
-    if (has("Q")) return juce::String(v, 2) + " Q"; if (has("BPM")) return juce::String(v, 1) + " BPM"; if (has(" s")) return juce::String(v, 1) + " s"; if (has("speed") || has(" x")) return juce::String(v, 2) + " x"; return juce::String(v, std::fabs(v - std::round(v)) < 0.005f ? 0 : 2);
+    if (has("dB")) return juce::String(v, 1) + " dB"; if (has("%")) return juce::String((int) std::lround(v)) + " %"; if (ends(" st")) return (v >= 0 ? "+" : "") + juce::String(v, 1) + " st"; if (has("cents")) return (v >= 0 ? "+" : "") + juce::String((int) std::lround(v)) + " ct";
+    if (has("Q")) return juce::String(v, 2) + " Q"; if (has("BPM")) return juce::String(v, 1) + " BPM"; if (ends(" s")) return juce::String(v, 1) + " s"; if (ends(" x")) return juce::String(v, 2) + " x"; return juce::String(v, std::fabs(v - std::round(v)) < 0.005f ? 0 : 2);
 }
 inline const char* kSubNames[27] = { "1/64", "1/64 D", "1/64 T", "1/32", "1/32 D", "1/32 T", "1/16", "1/16 D", "1/16 T", "1/8", "1/8 D", "1/8 T", "1/4", "1/4 D", "1/4 T", "1/2", "1/2 D", "1/2 T", "1 bar", "1 bar D", "1 bar T", "2 bars", "2 bars D", "2 bars T", "4 bars", "4 bars D", "4 bars T" };
 inline const char* kModeNames[30] = { "Classic Analog BBD", "Vintage Analog", "Tube Analog", "Classic Tape", "Multi-Head Tape", "Magnetic Drum", "Oil Can", "Vintage Digital", "Crystal Digital", "Studio Digital", "Dual Delay", "Ping-Pong", "Slapback", "Ratio Delay", "Stereo Cross Delay", "Dynamic Ducking", "MultiTap 32", "Rhythmic Pattern", "Euclidean Delay", "Sequence Delay", "Reverse Delay", "Swelling Delay", "Shimmer Delay", "Harmonic Delay", "Granular Delay", "Spectral Delay", "Diffuse Delay", "Glitch Delay", "Infinite Freeze", "CHRONOS Hybrid" };
