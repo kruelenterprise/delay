@@ -178,6 +178,7 @@ public:
     HitButton(juce::String tip, Mode m = Plain, std::function<bool()> on = {}, juce::Colour c = col::orangeHi) : juce::Button({}), mode(m), isOn(std::move(on)), colour(c) { setTooltip(tip); }
     void refresh() override { const bool v = isOn ? isOn() : false; if (v != state) { state = v; repaint(); } }
     juce::String vecText; bool vector = false, drawBox = false; float fontScale = 0.46f;   // drawBox: desenha caixa tambem sobre a arte (botoes que nao existem na arte)   // sem arte: botao desenhado
+    bool toggles() const { return mode != Plain; }   // botao com estado (liga/desliga)
     juce::String overText; juce::Colour overFill;   // com texto no estado ligado (ex.: PANIC -> RESUME)
 private:
     void paintButton(juce::Graphics& g, bool over, bool down) override {
