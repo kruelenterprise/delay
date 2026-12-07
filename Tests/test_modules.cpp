@@ -32,6 +32,7 @@ int main() {
     { ValveStage v; v.prepare(fs); v.setup(1.f, 0.f, 80.f, 1, 0); double m = 0; for (int i = 0; i < 48000; ++i) { float l = 0.3f * std::sin(2 * kPi * 220.0 * i / fs), r = l; v.tick(l, r); if (i > 24000) m += l; } CHECK(std::fabs(m / 24000) < 0.01); }   // bias assimetrico NAO deixa DC na saida
     { bool p[64]; bjorklund(8, 3, 0, p); const char* e38 = "x..x..x."; for (int i = 0; i < 8; ++i) CHECK(p[i] == (e38[i] == 'x'));
       bjorklund(8, 5, 0, p); const char* e58 = "x.xx.xx."; for (int i = 0; i < 8; ++i) CHECK(p[i] == (e58[i] == 'x'));
+      { int bad = 0; for (int st = 1; st <= 64; ++st) for (int h = 0; h <= st; ++h) { bool q[64]; bjorklund(st, h, 0, q); int c = 0; for (int i = 0; i < st; ++i) c += q[i]; if (c != h) ++bad; } CHECK(bad == 0); }   // todas as combinacoes euclidianas (1..64 passos) tem exatamente 'hits' pulsos
       int n = 0; for (int i = 0; i < 8; ++i) n += p[i]; CHECK(n == 5); bjorklund(16, 5, 0, p); n = 0; for (int i = 0; i < 16; ++i) n += p[i]; CHECK(n == 5); CHECK(p[0]);
       bjorklund(8, 3, 1, p); CHECK(!p[0] && p[1] && p[4] && p[7]); bjorklund(64, 64, 0, p); n = 0; for (int i = 0; i < 64; ++i) n += p[i]; CHECK(n == 64); bjorklund(8, 0, 0, p); n = 0; for (int i = 0; i < 8; ++i) n += p[i]; CHECK(n == 0); }
     { BandSplit b; b.prepare(fs); double ei = 0, eo = 0; for (int i = 0; i < 96000; ++i) { const float x = rnd() * 0.5f; float bd[6]; b.split(0, x, bd); float s = 0; for (int k = 0; k < 6; ++k) s += bd[k]; if (i > 24000) { ei += (double) x * x; eo += (double) s * s; } }

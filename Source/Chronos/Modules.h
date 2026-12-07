@@ -110,16 +110,24 @@ private:
 };
 
 // ---- Bjorklund / euclidiano: distribui 'hits' pulsos em 'steps' passos (rotacao positiva desloca para a direita)
-inline void bjorklund(int steps, int hits, int rot, bool* out) {   // fora do audio (UI/geracao de padrao): usa vetores
+inline void bjorklund(int steps, int hits, int rot, bool* out) {   // sem alocacao (arrays fixos): pode rodar em qualquer thread
+    struct G { bool v[64]; int n = 0; };
     steps = std::max(1, std::min(64, steps)); hits = std::max(0, std::min(steps, hits));
-    std::vector<std::vector<bool>> a((size_t) hits, std::vector<bool>{ true }), b((size_t) (steps - hits), std::vector<bool>{ false });
-    while (b.size() > 1 && !a.empty()) {
-        const size_t n = std::min(a.size(), b.size()); for (size_t i = 0; i < n; ++i) a[i].insert(a[i].end(), b[i].begin(), b[i].end());
-        std::vector<std::vector<bool>> rest; if (a.size() > b.size()) { rest.assign(a.begin() + (long) n, a.end()); a.resize(n); } else rest.assign(b.begin() + (long) n, b.end());
-        b = rest;
+    G A[64], B[64], R[64]; int na = hits, nb = steps - hits;
+    for (int i = 0; i < na; ++i) { A[i].n = 1; A[i].v[0] = true; } for (int i = 0; i < nb; ++i) { B[i].n = 1; B[i].v[0] = false; }
+    while (nb > 1 && na > 0) {
+        const int n = std::min(na, nb);
+        for (int i = 0; i < n; ++i) for (int k = 0; k < B[i].n; ++k) A[i].v[A[i].n++] = B[i].v[k];
+        int nr = 0;
+        if (na > nb) { for (int i = n; i < na; ++i) R[nr++] = A[i]; na = n; }
+        else { for (int i = n; i < nb; ++i) R[nr++] = B[i]; }
+        for (int i = 0; i < nr; ++i) B[i] = R[i];
+        nb = nr;
     }
-    std::vector<bool> seq; for (auto& v : a) seq.insert(seq.end(), v.begin(), v.end()); for (auto& v : b) seq.insert(seq.end(), v.begin(), v.end());
-    for (int i = 0; i < steps; ++i) out[((i + rot) % steps + steps) % steps] = seq[(size_t) i];
+    bool seq[64]; int m = 0;
+    for (int i = 0; i < na; ++i) for (int k = 0; k < A[i].n; ++k) seq[m++] = A[i].v[k];
+    for (int i = 0; i < nb; ++i) for (int k = 0; k < B[i].n; ++k) seq[m++] = B[i].v[k];
+    for (int i = 0; i < steps; ++i) out[((i + rot) % steps + steps) % steps] = seq[i];
 }
 
 // ---- banco espectral de 6 bandas (5 cruzamentos Linkwitz-Riley 4a ordem em arvore, com all-pass de compensacao de fase => soma plana)
