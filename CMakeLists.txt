@@ -32,3 +32,12 @@ if(NOT MSVC)
   target_compile_options(test_session PRIVATE -Wall -Wextra -O2)
 endif()
 add_test(NAME session COMMAND test_session)
+
+# Teste de interacao da interface (precisa do JUCE ja disponivel pelo projeto que inclui este: ex. add_subdirectory(JUCE) antes). Roda sob xvfb no Linux.
+if(TARGET juce::juce_gui_basics)
+  juce_add_console_app(chronos_test_ui PRODUCT_NAME "chronos_test_ui")
+  target_sources(chronos_test_ui PRIVATE Tests/test_ui.cpp)
+  target_include_directories(chronos_test_ui PRIVATE Source)
+  target_compile_definitions(chronos_test_ui PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_STANDALONE_APPLICATION=1)
+  target_link_libraries(chronos_test_ui PRIVATE juce::juce_gui_basics juce::juce_graphics juce::juce_events juce::juce_core juce::juce_recommended_config_flags)
+endif()
