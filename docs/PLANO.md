@@ -1,6 +1,6 @@
 # CHRONOS DELAY — plano de integração e estado
 
-Fonte: `ED_AUDIO_CHRONOS_MD.md` (v1.0). Regra do dono: nada é "pronto" sem compilar E testar; o que não foi medido é dito.
+Fonte: `docs/ED_AUDIO_CHRONOS_MD.md` (v1.0). Regra do dono: nada é "pronto" sem compilar E testar; o que não foi medido é dito.
 
 ## Como os pedais entram no PEDAL BOARD
 Cada pedal vive num repositório próprio, entra no `pedalboard` como submódulo (`external/<nome>`) e um adaptador `Source/Board/<Nome>Pedal.h` o liga à cadeia (`Pedal.h`: parâmetros por id, `process(l, r, n)`, bypass, blob de estado). CHRONOS segue o mesmo caminho: núcleo aqui (`Source/Chronos/`), adaptador no pedalboard (fase 2).
