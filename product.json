@@ -3,7 +3,7 @@
   "id": "chronos",
   "name": "CHRONOS",
   "tagline": "Delay criativo com dois motores, sequenciador, taps e 30 modos.",
-  "description": "Delay estéreo com dois motores (A/B) em paralelo, série, cruzado ou split, sincronização com o tempo do host, feedback, modulação, pitch/shimmer, granular, reverse, sequenciador, euclidiano e estágio valvulado de saída. VST3/AU.",
+  "description": "Delay estéreo com dois motores (A/B) em paralelo, série, cruzado ou split, sincronização com o tempo do host, feedback, modulação, pitch/shimmer, granular, reverse, sequenciador, euclidiano e estágio valvulado de saída. VST3/AU e aplicativo avulso (roda sozinho, sem DAW).",
   "type": "plugin",
   "version": "0.1.0",
   "repo": "kruelenterprise/delay",
@@ -13,7 +13,8 @@
   ],
   "formats": [
     "vst3",
-    "au"
+    "au",
+    "standalone"
   ],
   "features": [
     "Dois motores A/B com roteamento paralelo, série, cruzado e split",
