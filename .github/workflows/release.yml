@@ -1,0 +1,109 @@
+# Compila o CHRONOS (plugin VST3/AU e aplicativo) no macOS e no Windows, empacota e envia para a loja ED AUDIO como release EM TESTE.
+# Se o produto ainda nao existe na loja, cria o rascunho a partir do product.json (nao publica nada para clientes).
+# Publicar para clientes continua sendo decisao sua, no admin da loja.
+# Dispara ao criar uma tag "v*" (ex.: v0.2.0) ou manualmente (Actions > Run workflow).
+# Precisa do secret ED_STORE_PUBLISH_TOKEN (chave criada em /admin/factory da loja).
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versao (ex.: 0.2.0)'
+        required: true
+env:
+  SLUG: chronos
+  STORE: https://edaudio.kruelenterprise.com
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versao
+        id: v
+        run: |
+          V="${{ github.event.inputs.version }}"
+          [ -n "$V" ] || V="${GITHUB_REF_NAME#v}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: "Compilar (universal: Apple Silicon + Intel, macOS 11 ou superior)"
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCHRONOS_BUILD_PLUGIN=ON
+          cmake --build build --config Release --target CHRONOS_Plugin_VST3 CHRONOS_Plugin_AU -j 4
+      - name: Empacotar e enviar para a loja (em teste)
+        env:
+          TOKEN: ${{ secrets.ED_STORE_PUBLISH_TOKEN }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "Falta o secret ED_STORE_PUBLISH_TOKEN"; exit 1; }
+          post() {  # post <arquivo>  -> imprime o codigo HTTP
+            curl -sS -o /tmp/resp.txt -w '%{http_code}' -X POST "$STORE/api/factory/upload" \
+              -H "Authorization: Bearer $TOKEN" -H "x-product-slug: $SLUG" -H "x-file-name: $1" \
+              -H "x-platform: macos" -H "x-arch: universal" -H "x-format: $2" -H "x-version: $VERSION" \
+              -H "x-release-status: testing" -H "x-min-os: macOS 11" -H "Content-Type: application/zip" --data-binary @"$1"
+          }
+          ensure_product() {
+            [ -f product.json ] || { echo "product.json nao existe"; exit 1; }
+            python3 -c "import json,sys; d=json.load(open('product.json')); d['version']=sys.argv[1]; print(json.dumps(d))" "$VERSION" > /tmp/manifest.json
+            curl --fail-with-body -sS -X POST "$STORE/api/factory/publish" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/manifest.json; echo
+          }
+          send() {  # send <formato> <nome do pacote> <caminho do bundle>
+            FMT="$1"; FILE="$2"; SRC="$3"
+            [ -e "$SRC" ] || { echo "Nao encontrado: $SRC"; exit 1; }
+            codesign --force --deep -s - "$SRC" || true     # assinatura local (sem conta Apple): ajuda no Apple Silicon
+            ditto -c -k --sequesterRsrc --keepParent "$SRC" "$FILE"
+            ls -l "$FILE"
+            CODE=$(post "$FILE" "$FMT")
+            if [ "$CODE" = "404" ]; then echo "Produto ainda nao existe na loja: criando o rascunho..."; ensure_product; CODE=$(post "$FILE" "$FMT"); fi
+            cat /tmp/resp.txt; echo
+            [ "$CODE" = "200" ] || { echo "Falha no envio ($CODE)"; exit 1; }
+          }
+          send vst3 "CHRONOS-$VERSION-macOS-VST3.zip" "$(find build -name 'CHRONOS.vst3' -type d | head -1)"
+          send au "CHRONOS-$VERSION-macOS-AU.zip" "$(find build -name 'CHRONOS.component' -type d | head -1)"
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versao
+        id: v
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version }}"
+          [ -n "$V" ] || V="${GITHUB_REF_NAME#v}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Compilar (Windows 64 bits, runtime do Visual C++ embutido)
+        shell: bash
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "-DCMAKE_CXX_FLAGS=-D_USE_MATH_DEFINES -EHsc" -DCHRONOS_BUILD_PLUGIN=ON
+          cmake --build build --config Release --target CHRONOS_Plugin_VST3 --parallel 4
+      - name: Empacotar e enviar para a loja (em teste)
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.ED_STORE_PUBLISH_TOKEN }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if (-not $env:TOKEN) { throw 'Falta o secret ED_STORE_PUBLISH_TOKEN' }
+          function Post($fmt, $file) {
+            $code = curl.exe -sS -o resp.txt -w '%{http_code}' -X POST "$env:STORE/api/factory/upload" -H "Authorization: Bearer $env:TOKEN" -H "x-product-slug: $env:SLUG" -H "x-file-name: $file" -H "x-platform: windows" -H "x-arch: x64" -H "x-format: $fmt" -H "x-version: $env:VERSION" -H "x-release-status: testing" -H "x-min-os: Windows 10" -H "Content-Type: application/zip" --data-binary "@$file"
+            return $code
+          }
+          function Ensure-Product() {
+            if (-not (Test-Path product.json)) { throw 'product.json nao existe' }
+            $m = Get-Content product.json -Raw | ConvertFrom-Json; $m.version = $env:VERSION
+            [System.IO.File]::WriteAllText("$PWD/manifest.json", ($m | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+            curl.exe --fail-with-body -sS -X POST "$env:STORE/api/factory/publish" -H "Authorization: Bearer $env:TOKEN" -H "Content-Type: application/json" --data-binary "@manifest.json"
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar o produto na loja' }
+          }
+          function Send($fmt, $file, $pattern, $isDir) {
+            $item = Get-ChildItem -Path build -Recurse -Filter $pattern -Directory:$isDir | Where-Object { $_.FullName -match 'Release' } | Select-Object -First 1
+            if (-not $item) { throw "Nao encontrado: $pattern" }
+            Compress-Archive -Path $item.FullName -DestinationPath $file -Force
+            Get-Item $file | Format-List Name, Length
+            $code = Post $fmt $file
+            if ($code -eq '404') { Write-Host 'Produto ainda nao existe na loja: criando o rascunho...'; Ensure-Product; $code = Post $fmt $file }
+            Get-Content resp.txt
+            if ($code -ne '200') { throw "Falha no envio de $file ($code)" }
+          }
+          Send 'vst3' "CHRONOS-$($env:VERSION)-Windows-VST3.zip" 'CHRONOS.vst3' $true
