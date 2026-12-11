@@ -43,20 +43,22 @@ if(TARGET juce::juce_gui_basics)
 endif()
 
 # Plugin VST3 / AU (JUCE). Mesmo motor do PEDAL BOARD, parametros automatizaveis (gerados da tabela unica de parametros).
-option(CHRONOS_BUILD_PLUGIN "Compila o plugin CHRONOS (VST3/AU)" OFF)
+option(CHRONOS_BUILD_PLUGIN "Compila o plugin CHRONOS (VST3/AU) e o aplicativo avulso (Standalone)" OFF)
 if(CHRONOS_BUILD_PLUGIN)
   if(NOT COMMAND juce_add_plugin)
     include(FetchContent)
     FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.4 GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(JUCE)
   endif()
+  # Standalone: o mesmo plugin como aplicativo avulso (abre sozinho, sem DAW; usa a entrada/saida de audio do computador).
   if(APPLE)
-    set(_fmts VST3 AU)
+    set(_fmts VST3 AU Standalone)
   else()
-    set(_fmts VST3)
+    set(_fmts VST3 Standalone)
   endif()
   juce_add_plugin(CHRONOS_Plugin PRODUCT_NAME "CHRONOS" COMPANY_NAME "Kruel Enterprise" PLUGIN_MANUFACTURER_CODE Kent PLUGIN_CODE Chro
-    FORMATS ${_fmts} IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE BUNDLE_ID com.kruelenterprise.chronos.plugin)
+    FORMATS ${_fmts} IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE BUNDLE_ID com.kruelenterprise.chronos.plugin
+    MICROPHONE_PERMISSION_ENABLED TRUE MICROPHONE_PERMISSION_TEXT "O CHRONOS precisa da entrada de audio do seu instrumento para processar o som. Nada e gravado.")
   target_sources(CHRONOS_Plugin PRIVATE Source/Plugin/PluginEntry.cpp)
   target_include_directories(CHRONOS_Plugin PRIVATE Source Source/Plugin)
   target_compile_definitions(CHRONOS_Plugin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 _USE_MATH_DEFINES)

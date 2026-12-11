@@ -41,7 +41,7 @@ jobs:
       - name: "Compilar (universal: Apple Silicon + Intel, macOS 11 ou superior)"
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCHRONOS_BUILD_PLUGIN=ON
-          cmake --build build --config Release --target CHRONOS_Plugin_VST3 CHRONOS_Plugin_AU -j 4
+          cmake --build build --config Release --target CHRONOS_Plugin_VST3 CHRONOS_Plugin_AU CHRONOS_Plugin_Standalone -j 4
       - name: Empacotar e enviar para a loja (em teste)
         env:
           TOKEN: ${{ secrets.ED_STORE_PUBLISH_TOKEN }}
@@ -72,6 +72,7 @@ jobs:
           }
           send vst3 "CHRONOS-$VERSION-macOS-VST3.zip" "$(find build -name 'CHRONOS.vst3' -type d | head -1)"
           send au "CHRONOS-$VERSION-macOS-AU.zip" "$(find build -name 'CHRONOS.component' -type d | head -1)"
+          send standalone "CHRONOS-$VERSION-macOS-App.zip" "$(find build -name 'CHRONOS.app' -type d | head -1)"
   windows:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.plataformas != 'mac'
     runs-on: windows-latest
@@ -89,7 +90,7 @@ jobs:
         shell: bash
         run: |
           cmake -S . -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "-DCMAKE_CXX_FLAGS=-D_USE_MATH_DEFINES -EHsc" -DCHRONOS_BUILD_PLUGIN=ON
-          cmake --build build --config Release --target CHRONOS_Plugin_VST3 --parallel 4
+          cmake --build build --config Release --target CHRONOS_Plugin_VST3 CHRONOS_Plugin_Standalone --parallel 4
       - name: Empacotar e enviar para a loja (em teste)
         shell: pwsh
         env:
@@ -119,3 +120,4 @@ jobs:
             if ($code -ne '200' -and $code -ne '201') { throw "Falha no envio de $file ($code)" }
           }
           Send 'vst3' "CHRONOS-$($env:VERSION)-Windows-VST3.zip" 'CHRONOS.vst3' $true
+          Send 'standalone' "CHRONOS-$($env:VERSION)-Windows-App.zip" 'CHRONOS.exe' $false
