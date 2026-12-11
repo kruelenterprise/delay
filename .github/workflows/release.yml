@@ -57,7 +57,7 @@ jobs:
             CODE=$(post "$FILE" "$FMT")
             if [ "$CODE" = "404" ]; then echo "Produto ainda nao existe na loja: criando o rascunho..."; ensure_product; CODE=$(post "$FILE" "$FMT"); fi
             cat /tmp/resp.txt; echo
-            [ "$CODE" = "200" ] || { echo "Falha no envio ($CODE)"; exit 1; }
+            [ "$CODE" = "200" ] || [ "$CODE" = "201" ] || { echo "Falha no envio ($CODE)"; exit 1; }
           }
           send vst3 "CHRONOS-$VERSION-macOS-VST3.zip" "$(find build -name 'CHRONOS.vst3' -type d | head -1)"
           send au "CHRONOS-$VERSION-macOS-AU.zip" "$(find build -name 'CHRONOS.component' -type d | head -1)"
@@ -104,6 +104,6 @@ jobs:
             $code = Post $fmt $file
             if ($code -eq '404') { Write-Host 'Produto ainda nao existe na loja: criando o rascunho...'; Ensure-Product; $code = Post $fmt $file }
             Get-Content resp.txt
-            if ($code -ne '200') { throw "Falha no envio de $file ($code)" }
+            if ($code -ne '200' -and $code -ne '201') { throw "Falha no envio de $file ($code)" }
           }
           Send 'vst3' "CHRONOS-$($env:VERSION)-Windows-VST3.zip" 'CHRONOS.vst3' $true
