@@ -12,12 +12,23 @@ on:
       version:
         description: 'Versao (ex.: 0.2.0)'
         required: true
+      plataformas:
+        description: 'Quais plataformas compilar (economiza minutos)'
+        required: false
+        default: ambas
+        type: choice
+        options: [ambas, mac, windows]
 env:
   SLUG: chronos
   STORE: https://edaudio.kruelenterprise.com
+concurrency:
+  group: release-${{ github.event.inputs.version || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   mac:
-    runs-on: macos-15
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.plataformas != 'windows'
+    # Se a variavel MAC_RUNNER existir no repositorio (ex.: ["self-hosted","macOS"]), usa o seu Mac e nao gasta minutos do GitHub.
+    runs-on: ${{ vars.MAC_RUNNER && fromJSON(vars.MAC_RUNNER) || 'macos-15' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -62,6 +73,7 @@ jobs:
           send vst3 "CHRONOS-$VERSION-macOS-VST3.zip" "$(find build -name 'CHRONOS.vst3' -type d | head -1)"
           send au "CHRONOS-$VERSION-macOS-AU.zip" "$(find build -name 'CHRONOS.component' -type d | head -1)"
   windows:
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.plataformas != 'mac'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
